@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CircuitPulse Daily — Neon Signal-Routing Puzzle</title>
+  <style>
+    :root {
+      --bg: #080d1a;
+      --panel: #10182b;
+      --tile: #141f38;
+      --tile-hover: #1a2847;
+      --border: #1e2d4a;
+      --wire-off: #334155;
+      --wire-on: #38bdf8;
+      --wire-glow: rgba(56, 189, 248, 0.55);
+      --gold: #facc15;
+      --green: #22c55e;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --reddit: #ff4500;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top, #13213d 0%, var(--bg) 65%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 16px 12px 40px;
+    }
+    .app { width: 100%; max-width: 480px; }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 12px;
+    }
+    .title h1 { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; }
+    .title h1 span { color: var(--wire-on); }
+    .title p { font-size: 0.78rem; color: var(--muted); }
+    .streak-pill {
+      background: rgba(250, 204, 21, 0.14); border: 1px solid rgba(250, 204, 21, 0.4);
+      color: var(--gold); padding: 6px 11px; border-radius: 999px; font-size: 0.8rem; font-weight: 700;
+    }
+    .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .mode-btn {
+      background: var(--panel); border: 1px solid var(--border); color: var(--muted);
+      padding: 8px 6px; border-radius: 10px; font-size: 0.8rem; font-weight: 700; cursor: pointer;
+    }
+    .mode-btn.active { border-color: var(--wire-on); color: #fff; background: rgba(56, 189, 248, 0.14); }
+    .hud {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px;
+    }
+    .stat {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 6px; text-align: center;
+    }
+    .stat .k { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat .v { font-size: 1.02rem; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .board-wrap {
+      background: rgba(16, 24, 43, 0.92); border: 1px solid var(--border);
+      border-radius: 16px; padding: 12px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+    }
+    .board {
+      display: grid; gap: 6px; width: 100%; aspect-ratio: 1 / 1;
+    }
+    .tile {
+      background: var(--tile); border: 1px solid var(--border); border-radius: 10px;
+      cursor: pointer; position: relative; overflow: hidden;
+      transition: background 0.12s ease, border-color 0.2s ease, transform 0.08s ease;
+      user-select: none;
+    }
+    .tile:hover { background: var(--tile-hover); }
+    .tile:active { transform: scale(0.94); }
+    .tile.powered { border-color: rgba(56, 189, 248, 0.55); box-shadow: inset 0 0 14px rgba(56, 189, 248, 0.14); }
+    .tile.source { border-color: var(--wire-on); background: rgba(56, 189, 248, 0.14); cursor: default; }
+    .tile.hint-flash { border-color: var(--gold); box-shadow: 0 0 16px rgba(250, 204, 21, 0.6); }
+    .tile svg { width: 100%; height: 100%; display: block; transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1); }
+    .controls { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 12px; }
+    .ctrl-btn {
+      background: var(--panel); border: 1px solid var(--border); color: var(--text);
+      padding: 10px 8px; border-radius: 10px; font-size: 0.82rem; font-weight: 700; cursor: pointer;
+    }
+    .ctrl-btn:hover { border-color: var(--wire-on); }
+    .win-banner {
+      display: none; margin-top: 14px; padding: 14px; border-radius: 14px;
+      background: linear-gradient(135deg, rgba(34, 197, 94, 0.18), rgba(56, 189, 248, 0.14));
+      border: 1px solid rgba(34, 197, 94, 0.5); text-align: center;
+    }
+    .win-banner.show { display: block; }
+    .win-banner h2 { font-size: 1.15rem; color: #86efac; margin-bottom: 6px; }
+    .win-banner pre {
+      background: rgba(8, 13, 26, 0.85); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px; font-size: 0.8rem; margin: 10px 0; text-align: left; overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .share-btn {
+      width: 100%; padding: 11px; border: none; border-radius: 10px;
+      background: var(--reddit); color: #fff; font-weight: 800; font-size: 0.9rem; cursor: pointer;
+    }
+    .tip { text-align: center; font-size: 0.76rem; color: var(--muted); margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="title">
+        <h1>Circuit<span>Pulse</span> Daily</h1>
+        <p id="dateSubtitle">Tap any tile to rotate & power every node</p>
+      </div>
+      <div class="streak-pill" id="streakBadge">🔥 0d Streak</div>
+    </header>
+
+    <div class="modes">
+      <button class="mode-btn active" data-mode="daily">Daily 5×5</button>
+      <button class="mode-btn" data-mode="overclock">Overclock 6×6</button>
+      <button class="mode-btn" data-mode="endless">Endless</button>
+    </div>
+
+    <div class="hud">
+      <div class="stat"><div class="k">Power</div><div class="v" id="hudPower">0/25</div></div>
+      <div class="stat"><div class="k">Moves</div><div class="v" id="hudMoves">0</div></div>
+      <div class="stat"><div class="k">Par</div><div class="v" id="hudPar">0</div></div>
+      <div class="stat"><div class="k">Time</div><div class="v" id="hudTime">0:00</div></div>
+    </div>
+
+    <div class="board-wrap">
+      <div class="board" id="board"></div>
+    </div>
+
+    <div class="controls">
+      <button class="ctrl-btn" id="btnHint">💡 Hint</button>
+      <button class="ctrl-btn" id="btnReset">↺ Reset</button>
+      <button class="ctrl-btn" id="btnSound">🔊 Sound: On</button>
+    </div>
+
+    <div class="win-banner" id="winBanner">
+      <h2 id="winTitle">⚡ Circuit Complete!</h2>
+      <p id="winSub" style="font-size:0.84rem;color:#e2e8f0;"></p>
+      <pre id="sharePreview"></pre>
+      <button class="share-btn" id="btnShare">Copy Spoiler-Free Reddit Comment</button>
+    </div>
+
+    <p class="tip">Center blue core emits power · Rotate tiles until all 25 nodes glow</p>
+  </div>
+
+  <script type="module">
+    const N = 1, E = 2, S = 4, W = 8;
+    const DIRS = [
+      { bit: N, opp: S, dr: -1, dc: 0 },
+      { bit: E, opp: W, dr: 0, dc: 1 },
+      { bit: S, opp: N, dr: 1, dc: 0 },
+      { bit: W, opp: E, dr: 0, dc: -1 },
+    ];
+
+    function hashSeed(str) {
+      let h = 2166136261 >>> 0;
+      for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+      return h >>> 0;
+    }
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return () => {
+        a |= 0; a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    function rotateMask(mask, steps = 1) {
+      const k = ((steps % 4) + 4) % 4;
+      let m = mask & 15;
+      for (let i = 0; i < k; i++) {
+        let next = 0;
+        if (m & N) next |= E; if (m & E) next |= S; if (m & S) next |= W; if (m & W) next |= N;
+        m = next;
+      }
+      return m;
+    }
+    function minClicks(cur, target) {
+      for (let k = 0; k < 4; k++) if (rotateMask(cur, k) === target) return k;
+      return 0;
+    }
+    function pop4(m) { return ((m&1)?1:0)+((m&2)?1:0)+((m&4)?1:0)+((m&8)?1:0); }
+
+    function generatePuzzle(dateStr, size, mode) {
+      const rng = mulberry32(hashSeed(`CircuitPulse:${mode}:${size}:${dateStr}`));
+      const total = size * size;
+      const sr = Math.floor(size / 2), sc = Math.floor(size / 2), sIdx = sr * size + sc;
+      const solved = new Array(total).fill(0);
+      const vis = new Array(total).fill(false);
+      vis[sIdx] = true;
+      const frontier = [];
+      const push = (r, c) => {
+        const idx = r * size + c;
+        for (const d of DIRS) {
+          const nr = r + d.dr, nc = c + d.dc;
+          if (nr >= 0 && nr < size && nc >= 0 && nc < size && !vis[nr * size + nc]) {
+            frontier.push({ from: idx, to: nr * size + nc, bit: d.bit, opp: d.opp, nr, nc });
+          }
+        }
+      };
+      push(sr, sc);
+      while (frontier.length) {
+        const edge = frontier.splice(Math.floor(rng() * frontier.length), 1)[0];
+        if (vis[edge.to]) continue;
+        vis[edge.to] = true;
+        solved[edge.from] |= edge.bit;
+        solved[edge.to] |= edge.opp;
+        push(edge.nr, edge.nc);
+      }
+      const tiles = solved.map((sm, idx) => {
+        const isSource = idx === sIdx;
+        const isTerminal = !isSource && pop4(sm) === 1;
+        let mask = sm;
+        if (!isSource && sm !== 15 && rng() < 0.78) {
+          const isStr = sm === (N | S) || sm === (E | W);
+          mask = rotateMask(sm, isStr ? 1 : 1 + Math.floor(rng() * 3));
+        }
+        return { idx, isSource, isTerminal, solvedMask: sm, initialMask: mask, mask };
+      });
+      let par = tiles.reduce((a, t) => a + (t.isSource ? 0 : minClicks(t.mask, t.solvedMask)), 0);
+      if (par === 0) {
+        const c = tiles.find(t => !t.isSource && t.solvedMask !== 15);
+        if (c) { c.mask = rotateMask(c.solvedMask, 1); c.initialMask = c.mask; par = minClicks(c.mask, c.solvedMask); }
+      }
+      return { dateStr, mode, size, sourceIdx: sIdx, par, tiles };
+    }
+
+    function computePower(puzzle) {
+      const { tiles, size, sourceIdx } = puzzle;
+      const powered = new Array(tiles.length).fill(false);
+      const q = [sourceIdx];
+      powered[sourceIdx] = true;
+      while (q.length) {
+        const cur = q.shift(), r = Math.floor(cur / size), c = cur % size, cm = tiles[cur].mask;
+        for (const d of DIRS) {
+          if (!(cm & d.bit)) continue;
+          const nr = r + d.dr, nc = c + d.dc;
+          if (nr < 0 || nr >= size || nc < 0 || nc >= size) continue;
+          const nIdx = nr * size + nc;
+          if (!powered[nIdx] && (tiles[nIdx].mask & d.opp)) { powered[nIdx] = true; q.push(nIdx); }
+        }
+      }
+      const count = powered.filter(Boolean).length;
+      return { powered, count, total: tiles.length, solved: count === tiles.length };
+    }
+
+    // Minimal Web Audio tactile synth (zero asset files)
+    let soundOn = true;
+    let audioCtx = null;
+    function playTone(freq, dur = 0.06, type = 'triangle', gainVal = 0.08) {
+      if (!soundOn) return;
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        g.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + dur);
+      } catch {}
+    }
+    function playWinChord() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => setTimeout(() => playTone(f, 0.25, 'sine', 0.1), i * 70));
+    }
+
+    const todayUtc = new Date().toISOString().slice(0, 10);
+    let currentMode = 'daily';
+    let endlessCounter = 1;
+    let puzzle = null;
+    let moves = 0;
+    let elapsed = 0;
+    let timerId = null;
+    let finished = false;
+    let streak = Number(localStorage.getItem('cp_streak') || '0');
+
+    function tileSvg(tile, isPowered) {
+      const m = tile.mask;
+      const stroke = isPowered ? '#38bdf8' : '#475569';
+      const glow = isPowered ? 'filter="drop-shadow(0 0 5px #38bdf8)"' : '';
+      let segs = '';
+      if (m & N) segs += `<line x1="50" y1="50" x2="50" y2="0" stroke="${stroke}" stroke-width="14" stroke-linecap="round"/>`;
+      if (m & E) segs += `<line x1="50" y1="50" x2="100" y2="50" stroke="${stroke}" stroke-width="14" stroke-linecap="round"/>`;
+      if (m & S) segs += `<line x1="50" y1="50" x2="50" y2="100" stroke="${stroke}" stroke-width="14" stroke-linecap="round"/>`;
+      if (m & W) segs += `<line x1="50" y1="50" x2="0" y2="50" stroke="${stroke}" stroke-width="14" stroke-linecap="round"/>`;
+
+      let hub = `<circle cx="50" cy="50" r="8" fill="${stroke}"/>`;
+      if (tile.isSource) {
+        hub = `<circle cx="50" cy="50" r="20" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="4"/><text x="50" y="56" text-anchor="middle" fill="#fff" font-size="18" font-weight="900">⚡</text>`;
+      } else if (tile.isTerminal) {
+        hub = `<circle cx="50" cy="50" r="15" fill="${isPowered ? '#facc15' : '#1e293b'}" stroke="${isPowered ? '#fef08a' : '#64748b'}" stroke-width="4"/>`;
+      }
+      return `<svg viewBox="0 0 100 100" ${glow}>${segs}${hub}</svg>`;
+    }
+
+    function buildShare(powerRes) {
+      const mins = Math.floor(elapsed / 60), secs = String(elapsed % 60).padStart(2, '0');
+      const rows = [];
+      for (let r = 0; r < puzzle.size; r++) {
+        let line = '';
+        for (let c = 0; c < puzzle.size; c++) {
+          const i = r * puzzle.size + c;
+          line += puzzle.tiles[i].isSource ? '🟦' : !powerRes.powered[i] ? '⬛' : puzzle.tiles[i].isTerminal ? '🟨' : '🟩';
+        }
+        rows.push(line);
+      }
+      const badge = moves <= puzzle.par ? '⭐ PAR!' : '';
+      return [`⚡ CircuitPulse ${puzzle.dateStr} (${puzzle.size}x${puzzle.size}) ${badge}`.trim(),
+        `Moves: ${moves} (Par ${puzzle.par}) | Time: ${mins}:${secs} | Streak: ${streak}d`, '', ...rows].join('\n');
+    }
+
+    function render() {
+      const pRes = computePower(puzzle);
+      const board = document.getElementById('board');
+      board.style.gridTemplateColumns = `repeat(${puzzle.size}, 1fr)`;
+      board.innerHTML = '';
+
+      puzzle.tiles.forEach((tile, idx) => {
+        const div = document.createElement('div');
+        div.className = `tile ${pRes.powered[idx] ? 'powered' : ''} ${tile.isSource ? 'source' : ''}`;
+        div.dataset.idx = idx;
+        div.innerHTML = tileSvg(tile, pRes.powered[idx]);
+        div.onclick = () => {
+          if (finished || tile.isSource) return;
+          tile.mask = rotateMask(tile.mask, 1);
+          moves += 1;
+          playTone(340 + (moves % 6) * 35, 0.055);
+          render();
+        };
+        board.appendChild(div);
+      });
+
+      document.getElementById('hudPower').textContent = `${pRes.count}/${pRes.total}`;
+      document.getElementById('hudMoves').textContent = moves;
+      document.getElementById('hudPar').textContent = puzzle.par;
+      document.getElementById('streakBadge').textContent = `🔥 ${streak}d Streak`;
+
+      if (pRes.solved && !finished) {
+        finished = true;
+        clearInterval(timerId);
+        if (currentMode !== 'endless') {
+          const lastSolved = localStorage.getItem('cp_last_date');
+          if (lastSolved !== todayUtc) {
+            streak += 1;
+            localStorage.setItem('cp_streak', String(streak));
+            localStorage.setItem('cp_last_date', todayUtc);
+          }
+        }
+        playWinChord();
+        document.getElementById('streakBadge').textContent = `🔥 ${streak}d Streak`;
+        document.getElementById('winTitle').textContent = moves <= puzzle.par ? '⭐ Optimal Par Solved!' : '⚡ Circuit Complete!';
+        document.getElementById('winSub').textContent = `${moves} moves (Par ${puzzle.par}) in ${Math.floor(elapsed/60)}:${String(elapsed%60).padStart(2,'0')}`;
+        document.getElementById('sharePreview').textContent = buildShare(pRes);
+        document.getElementById('winBanner').classList.add('show');
+      }
+    }
+
+    function startMode(mode) {
+      currentMode = mode;
+      finished = false;
+      moves = 0;
+      elapsed = 0;
+      clearInterval(timerId);
+      document.getElementById('winBanner').classList.remove('show');
+      document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+      const size = mode === 'overclock' ? 6 : 5;
+      const seedStr = mode === 'endless' ? `${todayUtc}-E${endlessCounter++}` : todayUtc;
+      puzzle = generatePuzzle(seedStr, size, mode);
+      document.getElementById('dateSubtitle').textContent = mode === 'endless'
+        ? `Endless Practice #${endlessCounter - 1} · Tap any tile to rotate`
+        : `UTC Daily ${todayUtc} · Tap any tile to rotate`;
+      document.getElementById('hudTime').textContent = '0:00';
+      timerId = setInterval(() => {
+        elapsed += 1;
+        document.getElementById('hudTime').textContent = `${Math.floor(elapsed/60)}:${String(elapsed%60).padStart(2,'0')}`;
+      }, 1000);
+      render();
+    }
+
+    document.querySelectorAll('.mode-btn').forEach(b => b.onclick = () => startMode(b.dataset.mode));
+    document.getElementById('btnReset').onclick = () => {
+      if (!puzzle) return;
+      puzzle.tiles.forEach(t => { t.mask = t.initialMask; });
+      moves = 0; finished = false;
+      document.getElementById('winBanner').classList.remove('show');
+      render();
+    };
+    document.getElementById('btnHint').onclick = () => {
+      if (finished) return;
+      const wrong = puzzle.tiles.find(t => !t.isSource && t.mask !== t.solvedMask);
+      if (!wrong) return;
+      wrong.mask = wrong.solvedMask;
+      moves += 1;
+      playTone(620, 0.09, 'sine');
+      render();
+      const el = document.querySelector(`.tile[data-idx="${wrong.idx}"]`);
+      if (el) { el.classList.add('hint-flash'); setTimeout(() => el.classList.remove('hint-flash'), 900); }
+    };
+    document.getElementById('btnSound').onclick = (e) => {
+      soundOn = !soundOn;
+      e.target.textContent = soundOn ? '🔊 Sound: On' : '🔇 Sound: Off';
+    };
+    document.getElementById('btnShare').onclick = async (e) => {
+      const txt = document.getElementById('sharePreview').textContent;
+      try { await navigator.clipboard.writeText(txt); e.target.textContent = '✅ Copied for Reddit Comment!'; }
+      catch { e.target.textContent = 'Select & Copy Grid Above'; }
+      setTimeout(() => { e.target.textContent = 'Copy Spoiler-Free Reddit Comment'; }, 2200);
+    };
+
+    startMode('daily');
+  </script>
+</body>
+</html>

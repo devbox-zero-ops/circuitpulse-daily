@@ -1,0 +1,13 @@
+{
+  "name": "circuitpulse-daily",
+  "version": "1.0.0",
+  "description": "CircuitPulse Daily — Bite-sized daily neon signal-routing puzzle for Reddit Devvit Web",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
